@@ -112,7 +112,7 @@ c.execute('DELETE FROM tasks WHERE id = ?', (task_id,))：删除指定 id 的行
 # 启动应用
 if __name__ == '__main__':
     init_db()
-    app.run(debug=True, host='0.0.0.0')
+    app.run(debug=False, host='0.0.0.0')
 
 """解释：
 
