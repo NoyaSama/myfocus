@@ -1,10 +1,37 @@
 <!DOCTYPE html>
 <html lang="zh">
 <head>
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#4a69bd">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MyFocus">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>MyFocus - 任务看板</title>
     <style>
+        /* 原生窗口适配 */
+body {
+    padding: 10px !important;
+    overflow-x: hidden;
+}
+
+/* 隐藏不需要的元素（PyWebView 窗口自有关闭按钮） */
+@media (display-mode: standalone) {
+    .logout-btn {
+        /* 保留退出按钮，重命名为"切换账号" */
+    }
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+    width: 6px;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+}
         /* ============ 浅色模式 ============ */
         :root {
             --bg: #f0f2f5;
@@ -496,5 +523,10 @@
         loadUser();
         loadTasks();
     </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/static/sw.js');
+    }
+</script>
 </body>
 </html>
