@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Bird</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Flappy Bird">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        canvas {
+            display: block;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+    <script>
+        // ==================== 获取画布 ====================
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+
+        // 画布大小（适配手机）
+        const WIDTH = Math.min(400, window.innerWidth);
+        const HEIGHT = Math.min(600, window.innerHeight);
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+
+        // ==================== 游戏变量 ====================
+        let birdY = HEIGHT / 2;
+        let birdVelocity = 0;
+        const birdX = 80;
+        const birdRadius = 14;
+        const gravity = 0.4;
+        const flapStrength = -6;
+
+        const pipeWidth = 50;
+        const pipeGap = 130;
+        const pipeSpeed = 2.5;
+        let pipes = [];
+        let pipeTimer = 0;
+        const PIPE_INTERVAL = 100;
+
+        let score = 0;
+        let gameOver = false;
+        let gameStarted = false;
+
+        // ==================== 函数 ====================
+        function createPipe() {
+            const height = Math.random() * (HEIGHT - pipeGap - 120) + 60;
+            pipes.push({
+                x: WIDTH,
+                top: height,
+                bottom: height + pipeGap,
+                scored: false
+            });
+        }
+
+        function resetGame() {
+            birdY = HEIGHT / 2;
+            birdVelocity = 0;
+            pipes = [];
+            pipeTimer = 0;
+            score = 0;
+            gameOver = false;
+            gameStarted = false;
+        }
+
+        // ==================== 控制：空格 / 点击 / 触摸 ====================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                e.preventDefault();
+                flap();
+            }
+        });
+
+        canvas.addEventListener('click', flap);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            flap();
+        });
+
+        function flap() {
+            if (gameOver) {
+                resetGame();
+            } else if (!gameStarted) {
+                gameStarted = true;
+                birdVelocity = flapStrength;
+            } else {
+                birdVelocity = flapStrength;
+            }
+        }
+
+        // ==================== 游戏循环 ====================
+        function update() {
+            if (gameStarted && !gameOver) {
+                // 小鸟物理
+                birdVelocity += gravity;
+                birdY += birdVelocity;
+
+                // 管道移动
+                for (let p of pipes) {
+                    p.x -= pipeSpeed;
+                }
+                pipes = pipes.filter(p => p.x + pipeWidth > 0);
+
+                // 生成管道
+                pipeTimer++;
+                if (pipeTimer >= PIPE_INTERVAL) {
+                    createPipe();
+                    pipeTimer = 0;
+                }
+
+                // 碰撞天花板/地面
+                if (birdY - birdRadius <= 0 || birdY + birdRadius >= HEIGHT) {
+                    gameOver = true;
+                }
+
+                // 碰撞管道
+                for (let p of pipes) {
+                    if (
+                        birdX + birdRadius > p.x &&
+                        birdX - birdRadius < p.x + pipeWidth
+                    ) {
+                        if (
+                            birdY - birdRadius < p.top ||
+                            birdY + birdRadius > p.bottom
+                        ) {
+                            gameOver = true;
+                        }
+                    }
+                    // 计分
+                    if (!p.scored && p.x + pipeWidth < birdX) {
+                        p.scored = true;
+                        score++;
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            // 天空
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // 管道
+            for (let p of pipes) {
+                ctx.fillStyle = '#2ecc71';
+                ctx.fillRect(p.x, 0, pipeWidth, p.top);
+                ctx.fillRect(p.x, p.bottom, pipeWidth, HEIGHT - p.bottom);
+            }
+
+            // 地面
+            ctx.fillStyle = '#27ae60';
+            ctx.fillRect(0, HEIGHT - 3, WIDTH, 3);
+
+            // 小鸟
+            ctx.fillStyle = '#f1c40f';
+            ctx.beginPath();
+            ctx.arc(birdX, birdY, birdRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 眼睛
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(birdX + 5, birdY - 3, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 嘴巴
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.moveTo(birdX + 13, birdY);
+            ctx.lineTo(birdX + 20, birdY - 2);
+            ctx.lineTo(birdX + 13, birdY - 5);
+            ctx.fill();
+
+            // 分数
+            if (gameStarted) {
+                ctx.fillStyle = '#fff';
+                ctx.font = '30px SimHei, Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(score, WIDTH / 2, 50);
+            }
+
+            // 开始提示
+            if (!gameStarted) {
+                ctx.fillStyle = '#fff';
+                ctx.font = '24px SimHei, Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('点击屏幕开始', WIDTH / 2, HEIGHT / 2 - 20);
+            }
+
+            // 结束提示
+            if (gameOver) {
+                ctx.fillStyle = '#e74c3c';
+                ctx.font = '28px SimHei, Arial';
+                ctx.fillText('得分: ' + score, WIDTH / 2, HEIGHT / 2 - 30);
+                ctx.fillStyle = '#fff';
+                ctx.font = '18px SimHei, Arial';
+                ctx.fillText('点击屏幕重新开始', WIDTH / 2, HEIGHT / 2 + 15);
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>

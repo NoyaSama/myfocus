@@ -85,6 +85,10 @@ def register_page():
     """注册页面"""
     return render_template('register.html')
 
+@app.route('/game')
+def game():
+    """Flappy Bird 游戏"""
+    return render_template('game.html')
 
 # ==================== API：用户注册 ====================
 
