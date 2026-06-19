@@ -1,0 +1,189 @@
+<!DOCTYPE html>                                       <!-- 声明 HTML5 文档 -->
+<html lang="zh">                                       <!-- 网页根标签，中文 -->
+<head>
+    <meta charset="UTF-8">                             <!-- 字符编码，保证中文不乱码 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">  <!-- 手机端适配 -->
+    <title>注册 - MyFocus</title>                       <!-- 浏览器标签页标题 -->
+
+    <style>
+        /* ============ 全局重置 ============ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* ============ 页面背景 ============ */
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #f0f2f5;                        /* 浅灰背景 */
+            display: flex;                              /* 弹性布局 */
+            justify-content: center;                    /* 水平居中 */
+            align-items: center;                        /* 垂直居中 */
+            height: 100vh;                              /* 占满整个屏幕高度 */
+        }
+
+        /* ============ 白色卡片容器 ============ */
+        .form-container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;                        /* 圆角 */
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);     /* 阴影 */
+            width: 360px;                               /* 固定宽度 */
+        }
+
+        /* ============ 标题 ============ */
+        h2 {
+            text-align: center;
+            margin-bottom: 24px;
+            color: #1a1a2e;
+        }
+
+        /* ============ 表单组 ============ */
+        .form-group {
+            margin-bottom: 16px;                        /* 每组之间的间距 */
+        }
+        .form-group label {
+            display: block;                             /* 标签独占一行 */
+            margin-bottom: 6px;                         /* 标签和输入框的间距 */
+            font-size: 14px;
+            color: #555;
+        }
+        .form-group input {
+            width: 100%;                                /* 占满宽度 */
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;                              /* 去掉聚焦蓝框 */
+            transition: border 0.3s;                    /* 边框颜色过渡 */
+        }
+        .form-group input:focus {
+            border-color: #4a69bd;                      /* 聚焦时变蓝紫色 */
+        }
+
+        /* ============ 注册按钮 ============ */
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: #4a69bd;                        /* 蓝紫色 */
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;                            /* 鼠标变手指 */
+            font-size: 16px;
+            margin-top: 8px;
+        }
+        .btn:hover {
+            opacity: 0.9;                               /* 悬停微微透明 */
+        }
+
+        /* ============ 错误提示 ============ */
+        .error {
+            color: #e74c3c;                             /* 红色 */
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 8px;
+            min-height: 20px;                           /* 空的时候也占位，防抖动 */
+        }
+
+        /* ============ 底部链接 ============ */
+        .link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #888;
+        }
+        .link a {
+            color: #4a69bd;                             /* 链接颜色 */
+            text-decoration: none;                      /* 去掉下划线 */
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ============ 卡片容器 ============ -->
+    <div class="form-container">
+
+        <!-- 标题 -->
+        <h2>📝 注册 MyFocus</h2>
+
+        <!-- 错误提示区域（默认空） -->
+        <p class="error" id="error"></p>
+
+        <!-- 用户名输入区域 -->
+        <div class="form-group">
+            <label>用户名</label>
+            <!-- id="username" 是 JS 获取值的标识 -->
+            <input type="text" id="username" placeholder="至少2个字符" />
+        </div>
+
+        <!-- 密码输入区域 -->
+        <div class="form-group">
+            <label>密码</label>
+            <!-- type="password" 让输入显示为圆点 -->
+            <input type="password" id="password" placeholder="至少4个字符" />
+        </div>
+
+        <!-- 确认密码输入区域 -->
+        <div class="form-group">
+            <label>确认密码</label>
+            <!-- id="confirm-password" 用于和密码对比 -->
+            <input type="password" id="confirm-password" placeholder="再次输入密码" />
+        </div>
+
+        <!-- 注册按钮，点击触发 register() 函数 -->
+        <button class="btn" onclick="register()">注 册</button>
+
+        <!-- 跳转到登录页的链接 -->
+        <div class="link">
+            已有账号？<a href="/login">立即登录</a>
+        </div>
+    </div>
+
+    <!-- ============ JavaScript 逻辑 ============ -->
+    <script>
+        // 注册函数：收集输入，验证，发送请求
+        async function register() {
+            // 1. 获取三个输入框的值，trim() 去掉首尾空格
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const confirm = document.getElementById('confirm-password').value.trim();
+            const errorEl = document.getElementById('error');       // 错误提示元素
+            errorEl.textContent = '';                               // 清空之前的错误
+
+            // 2. 检查是否所有字段都已填写
+            if (!username || !password) {
+                errorEl.textContent = '请填写所有字段';
+                return;   // 终止，不发请求
+            }
+
+            // 3. 检查两次密码是否一致
+            if (password !== confirm) {
+                errorEl.textContent = '两次输入的密码不一致';
+                return;   // 终止，不发请求
+            }
+
+            // 4. 发送 POST 请求到后端 /api/register 接口
+            const res = await fetch('/api/register', {
+                method: 'POST',                               // HTTP 方法
+                headers: {'Content-Type': 'application/json'}, // 告诉后端发的是 JSON
+                body: JSON.stringify({ username, password })   // 把 JS 对象转成 JSON 字符串
+            });
+
+            // 5. 解析后端返回的数据
+            const data = await res.json();
+
+            // 6. 根据响应状态处理
+            if (res.ok) {
+                // 注册成功，跳转到登录页让用户登录
+                window.location.href = '/login';
+            } else {
+                // 注册失败，显示后端返回的错误（如"用户名已存在"）
+                errorEl.textContent = data.error || '注册失败';
+            }
+        }
+
+        // 监听键盘：按回车键自动触发注册
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter') register();
+        });
+    </script>
+</body>
+</html>

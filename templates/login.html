@@ -1,0 +1,175 @@
+<!DOCTYPE html>                                       <!-- 声明这是 HTML5 文档 -->
+<html lang="zh">                                       <!-- 网页根标签，lang="zh" 表示中文 -->
+<head>
+    <meta charset="UTF-8">                             <!-- 字符编码，保证中文不乱码 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">  <!-- 手机端适配 -->
+    <title>登录 - MyFocus</title>                       <!-- 浏览器标签页标题 -->
+
+    <style>
+        /* ============ 全局重置 ============ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }  /* 清除所有元素的默认边距 */
+
+        /* ============ 页面背景 ============ */
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;  /* 字体优先级 */
+            background: #f0f2f5;                        /* 浅灰背景 */
+            display: flex;                              /* 弹性布局 */
+            justify-content: center;                    /* 水平居中 */
+            align-items: center;                        /* 垂直居中 */
+            height: 100vh;                              /* 占满整个屏幕高度 */
+        }
+
+        /* ============ 白色卡片容器 ============ */
+        .form-container {
+            background: white;                          /* 白色背景 */
+            padding: 40px;                              /* 内边距 */
+            border-radius: 12px;                        /* 圆角 */
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);     /* 阴影：向右0 向下4px 模糊20px 黑色10%透明 */
+            width: 360px;                               /* 固定宽度 */
+        }
+
+        /* ============ 标题 ============ */
+        h2 {
+            text-align: center;                         /* 文字居中 */
+            margin-bottom: 24px;                        /* 和下方内容的间距 */
+            color: #1a1a2e;                             /* 深色文字 */
+        }
+
+        /* ============ 表单组（标签+输入框） ============ */
+        .form-group {
+            margin-bottom: 16px;                        /* 每组之间的间距 */
+        }
+        .form-group label {
+            display: block;                             /* 标签独占一行 */
+            margin-bottom: 6px;                         /* 标签和输入框的间距 */
+            font-size: 14px;
+            color: #555;
+        }
+        .form-group input {
+            width: 100%;                                /* 输入框宽度占满 */
+            padding: 10px;                              /* 输入框内边距 */
+            border: 1px solid #ddd;                     /* 浅灰边框 */
+            border-radius: 6px;                         /* 圆角 */
+            font-size: 14px;
+            outline: none;                              /* 去掉默认的聚焦蓝框 */
+            transition: border 0.3s;                    /* 边框颜色变化过渡动画 */
+        }
+        .form-group input:focus {
+            border-color: #4a69bd;                      /* 获得焦点时边框变蓝紫色 */
+        }
+
+        /* ============ 登录按钮 ============ */
+        .btn {
+            width: 100%;                                /* 按钮占满宽度 */
+            padding: 12px;
+            background: #4a69bd;                        /* 蓝紫色背景 */
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;                            /* 鼠标变成手指 */
+            font-size: 16px;
+            margin-top: 8px;
+        }
+        .btn:hover {
+            opacity: 0.9;                               /* 鼠标悬停时微微透明 */
+        }
+
+        /* ============ 错误提示 ============ */
+        .error {
+            color: #e74c3c;                             /* 红色文字 */
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 8px;
+            min-height: 20px;                           /* 即使为空也占位，避免页面抖动 */
+        }
+
+        /* ============ 底部链接 ============ */
+        .link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #888;
+        }
+        .link a {
+            color: #4a69bd;                             /* 链接颜色和按钮一致 */
+            text-decoration: none;                      /* 去掉下划线 */
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ============ 卡片容器 ============ -->
+    <div class="form-container">
+
+        <!-- 标题 -->
+        <h2>🔐 登录 MyFocus</h2>
+
+        <!-- 错误提示区域（默认空） -->
+        <p class="error" id="error"></p>
+
+        <!-- 用户名输入区域 -->
+        <div class="form-group">
+            <label>用户名</label>
+            <!-- id="username" 是 JS 用来获取输入值的标识 -->
+            <input type="text" id="username" placeholder="输入用户名" />
+        </div>
+
+        <!-- 密码输入区域 -->
+        <div class="form-group">
+            <label>密码</label>
+            <!-- type="password" 让输入的字符显示为圆点 -->
+            <input type="password" id="password" placeholder="输入密码" />
+        </div>
+
+        <!-- 登录按钮，点击触发 login() 函数 -->
+        <button class="btn" onclick="login()">登 录</button>
+
+        <!-- 跳转到注册页的链接 -->
+        <div class="link">
+            还没有账号？<a href="/register">立即注册</a>
+        </div>
+    </div>
+
+    <!-- ============ JavaScript 逻辑 ============ -->
+    <script>
+        // 登录函数：收集用户输入，发送请求给后端
+        async function login() {
+            // 1. 获取输入框的值
+            const username = document.getElementById('username').value.trim();  // trim() 去掉首尾空格
+            const password = document.getElementById('password').value.trim();
+            const errorEl = document.getElementById('error');   // 获取错误提示元素
+            errorEl.textContent = '';                           // 清空之前的错误提示
+
+            // 2. 前端基础验证：检查是否为空
+            if (!username || !password) {
+                errorEl.textContent = '请填写用户名和密码';
+                return;   // 终止函数，不发送请求
+            }
+
+            // 3. 发送 POST 请求到后端 /api/login 接口
+            const res = await fetch('/api/login', {
+                method: 'POST',                               // HTTP 方法
+                headers: {'Content-Type': 'application/json'}, // 告诉后端"我发的是 JSON"
+                body: JSON.stringify({ username, password })   // 把 JS 对象转成 JSON 字符串
+            });
+
+            // 4. 解析后端返回的 JSON 数据
+            const data = await res.json();
+
+            // 5. 根据响应状态做不同处理
+            if (res.ok) {
+                // 登录成功：跳转到首页 /
+                window.location.href = '/';
+            } else {
+                // 登录失败：显示后端返回的错误信息
+                errorEl.textContent = data.error || '登录失败';
+            }
+        }
+
+        // 监听键盘事件：用户在任何地方按回车键，自动触发登录
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter') login();
+        });
+    </script>
+</body>
+</html>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MyFocus - 任务看板</title>
     <style>
-        /* 浅色模式（默认） */
+        /* ============ 浅色模式（默认） ============ */
         :root {
             --bg: #f0f2f5;
             --column-bg: #e8ecf1;
@@ -20,7 +20,7 @@
             --drag-over: #d5e0f5;
         }
 
-        /* 深色模式 */
+        /* ============ 深色模式 ============ */
         body.dark {
             --bg: #1a1a2e;
             --column-bg: #16213e;
@@ -35,6 +35,7 @@
             --drag-over: #1a3a5c;
         }
 
+        /* ============ 基础样式 ============ */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', system-ui, sans-serif;
@@ -47,6 +48,25 @@
             text-align: center;
             margin-bottom: 20px;
         }
+
+        /* ============ 导航栏 ============ */
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 900px;
+            margin: 0 auto 15px;
+            padding: 10px 20px;
+            background: var(--task-bg);
+            border-radius: 10px;
+            box-shadow: 0 1px 3px var(--shadow);
+        }
+        .navbar span {
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        /* ============ 看板布局 ============ */
         .board {
             display: flex;
             gap: 20px;
@@ -70,6 +90,8 @@
         .task-list {
             min-height: 50px;
         }
+
+        /* ============ 任务卡片 ============ */
         .task {
             background: var(--task-bg);
             padding: 12px;
@@ -86,6 +108,8 @@
             cursor: grabbing;
             opacity: 0.7;
         }
+
+        /* ============ 按钮 ============ */
         .delete-btn {
             background: none;
             border: none;
@@ -96,6 +120,36 @@
         .delete-btn:hover {
             color: var(--delete-hover);
         }
+        .toggle-btn {
+            background: var(--btn-primary);
+            color: var(--btn-text);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            box-shadow: 0 2px 8px var(--shadow);
+            transition: background 0.3s;
+        }
+        .toggle-btn:hover {
+            opacity: 0.9;
+        }
+        .logout-btn {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 14px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .logout-btn:hover {
+            background: var(--delete-hover);
+            color: white;
+            border-color: transparent;
+        }
+
+        /* ============ 表单 ============ */
         .add-form {
             display: flex;
             margin-top: 10px;
@@ -117,10 +171,14 @@
             border-radius: 4px;
             cursor: pointer;
         }
+
+        /* ============ 拖拽状态 ============ */
         .drag-over {
             background: var(--drag-over);
             transition: background 0.2s;
         }
+
+        /* ============ 编辑输入框 ============ */
         .edit-input {
             flex: 1;
             padding: 4px 8px;
@@ -132,29 +190,22 @@
             background: var(--task-bg);
             color: var(--text);
         }
-        .toggle-btn {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: var(--btn-primary);
-            color: var(--btn-text);
-            border: none;
-            padding: 8px 16px;
-            border-radius: 20px;
-            cursor: pointer;
-            font-size: 14px;
-            box-shadow: 0 2px 8px var(--shadow);
-            transition: background 0.3s;
-            z-index: 100;
-        }
-        .toggle-btn:hover {
-            opacity: 0.9;
-        }
     </style>
 </head>
 <body>
-    <button class="toggle-btn" onclick="toggleTheme()">🌙 深色模式</button>
+    <!-- ========== 导航栏 ========== -->
+    <div class="navbar">
+        <span>👤 <span id="current-user">...</span></span>
+        <div>
+            <button class="toggle-btn" onclick="toggleTheme()">🌙</button>
+            <button class="logout-btn" onclick="logout()">退出</button>
+        </div>
+    </div>
+
+    <!-- ========== 标题 ========== -->
     <h1>📋 MyFocus</h1>
+
+    <!-- ========== 看板三列 ========== -->
     <div class="board">
         <!-- 待办列 -->
         <div class="column" data-status="todo">
@@ -179,67 +230,140 @@
         </div>
     </div>
 
+    <!-- ========== JavaScript ========== -->
     <script>
-        // 1. 从后端获取所有任务并渲染到页面上
+        // ============ 用户相关 ============
+
+        // 获取当前登录用户信息，显示在导航栏
+        async function loadUser() {
+            const res = await fetch('/api/me');
+            if (res.ok) {
+                const data = await res.json();
+                document.getElementById('current-user').textContent = data.username;
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        }
+
+        // ============ 任务数据加载 ============
+
+        // 从后端获取当前用户的所有任务并渲染
         async function loadTasks() {
             const res = await fetch('/api/tasks');
             const tasks = await res.json();
+            // 清空所有列
             document.querySelectorAll('.task-list').forEach(list => list.innerHTML = '');
+            // 把每个任务放到对应状态的列
             tasks.forEach(task => {
                 const el = createTaskElement(task);
                 document.getElementById(`${task.status}-list`).appendChild(el);
             });
         }
 
-        // 2. 创建一个任务卡片的 DOM 元素
+        // ============ 任务 DOM 创建 ============
+
+        // 根据任务数据创建一个可拖拽的任务卡片
         function createTaskElement(task) {
             const div = document.createElement('div');
             div.className = 'task';
-            div.draggable = true;
-            div.dataset.id = task.id;
-            div.dataset.status = task.status;
+            div.draggable = true;                        // 允许拖拽
+            div.dataset.id = task.id;                    // 存任务 ID
+            div.dataset.status = task.status;            // 存任务状态
+            // 任务文字（双击可编辑）+ 删除按钮
             div.innerHTML = `<span class="task-text" ondblclick="editTask(this, ${task.id})">${task.content}</span><button class="delete-btn" onclick="deleteTask(${task.id})">✕</button>`;
             
+            // 拖拽开始：保存任务 ID 到数据传输对象
             div.addEventListener('dragstart', e => {
                 e.dataTransfer.setData('text/plain', task.id);
                 div.classList.add('dragging');
             });
+            // 拖拽结束：移除拖拽样式
             div.addEventListener('dragend', () => div.classList.remove('dragging'));
             return div;
         }
 
-        // 3. 新增任务
+        // ============ 任务增删改 ============
+
+        // 新增任务
         async function addTask(status) {
             const input = document.getElementById(`${status}-input`);
             const content = input.value.trim();
-            if (!content) return;
+            if (!content) return;                        // 空内容不提交
             await fetch('/api/tasks', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({ content })
             });
             input.value = '';
-            loadTasks();
+            loadTasks();                                 // 重新加载列表
         }
 
-        // 4. 删除任务
+        // 删除任务
         async function deleteTask(id) {
             await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
             loadTasks();
         }
 
-        // 5. 拖拽放置：更新任务状态
+        // 双击进入编辑模式
+        function editTask(spanElement, taskId) {
+            const oldContent = spanElement.textContent;  // 保存旧内容
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = oldContent;
+            input.className = 'edit-input';
+            spanElement.replaceWith(input);              // 替换文字为输入框
+            input.focus();
+            input.select();                              // 全选文字
+            
+            // 键盘事件：回车保存，Esc 取消
+            input.addEventListener('keydown', async (e) => {
+                if (e.key === 'Enter') {
+                    const newContent = input.value.trim();
+                    if (newContent && newContent !== oldContent) {
+                        await updateTaskContent(taskId, newContent);
+                    }
+                    loadTasks();                         // 刷新恢复显示
+                }
+                if (e.key === 'Escape') {
+                    loadTasks();                         // 取消编辑，恢复原样
+                }
+            });
+            
+            // 失去焦点时取消编辑
+            input.addEventListener('blur', () => {
+                loadTasks();
+            });
+        }
+
+        // 调用后端 API 更新任务内容
+        async function updateTaskContent(taskId, newContent) {
+            await fetch(`/api/tasks/${taskId}/content`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ content: newContent })
+            });
+        }
+
+        // ============ 拖拽更新状态 ============
+
+        // 给每个列绑定拖放事件
         document.querySelectorAll('.column').forEach(column => {
             column.addEventListener('dragover', e => {
-                e.preventDefault();
-                column.classList.add('drag-over');
+                e.preventDefault();                      // 必须阻止才能触发 drop
+                column.classList.add('drag-over');       // 高亮目标列
             });
-            column.addEventListener('dragleave', () => column.classList.remove('drag-over'));
+            column.addEventListener('dragleave', () => {
+                column.classList.remove('drag-over');    // 取消高亮
+            });
             column.addEventListener('drop', async e => {
                 e.preventDefault();
                 column.classList.remove('drag-over');
-                const taskId = e.dataTransfer.getData('text/plain');
-                const newStatus = column.dataset.status;
+                const taskId = e.dataTransfer.getData('text/plain');  // 取出拖拽时保存的任务 ID
+                const newStatus = column.dataset.status;              // 获取目标列的状态
                 await fetch(`/api/tasks/${taskId}`, {
                     method: 'PUT',
                     headers: {'Content-Type': 'application/json'},
@@ -249,68 +373,32 @@
             });
         });
 
-        // 6. 双击进入编辑模式
-        function editTask(spanElement, taskId) {
-            const oldContent = spanElement.textContent;
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = oldContent;
-            input.className = 'edit-input';
-            spanElement.replaceWith(input);
-            input.focus();
-            input.select();
-            
-            input.addEventListener('keydown', async (e) => {
-                if (e.key === 'Enter') {
-                    const newContent = input.value.trim();
-                    if (newContent && newContent !== oldContent) {
-                        await updateTaskContent(taskId, newContent);
-                    }
-                    loadTasks();
-                }
-                if (e.key === 'Escape') {
-                    loadTasks();
-                }
-            });
-            
-            input.addEventListener('blur', () => {
-                loadTasks();
-            });
-        }
+        // ============ 深色模式 ============
 
-        // 7. 调用后端 API 更新任务内容
-        async function updateTaskContent(taskId, newContent) {
-            await fetch(`/api/tasks/${taskId}/content`, {
-                method: 'PUT',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ content: newContent })
-            });
-        }
-
-        // 8. 深色模式切换
         function toggleTheme() {
             const body = document.body;
             const btn = document.querySelector('.toggle-btn');
-            body.classList.toggle('dark');
+            body.classList.toggle('dark');               // 切换 dark 类
             if (body.classList.contains('dark')) {
-                btn.textContent = '☀️ 浅色模式';
-                localStorage.setItem('theme', 'dark');
+                btn.textContent = '☀️';                  // 深色模式显示太阳
+                localStorage.setItem('theme', 'dark');   // 记住选择
             } else {
-                btn.textContent = '🌙 深色模式';
+                btn.textContent = '🌙';                  // 浅色模式显示月亮
                 localStorage.setItem('theme', 'light');
             }
         }
 
-        // 页面加载时，检查是否之前选过深色模式
+        // 页面加载时恢复上次的主题选择
         (function() {
             if (localStorage.getItem('theme') === 'dark') {
                 document.body.classList.add('dark');
-                document.querySelector('.toggle-btn').textContent = '☀️ 浅色模式';
+                document.querySelector('.toggle-btn').textContent = '☀️';
             }
         })();
 
-        // 页面首次加载时，从后端获取任务
-        loadTasks();
+        // ============ 页面初始化 ============
+        loadUser();                                      // 加载用户名
+        loadTasks();                                     // 加载任务列表
     </script>
 </body>
 </html>
