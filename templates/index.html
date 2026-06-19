@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyFocus - 任务看板</title>
+    <style>
+        /* 浅色模式（默认） */
+        :root {
+            --bg: #f0f2f5;
+            --column-bg: #e8ecf1;
+            --task-bg: #ffffff;
+            --text: #1a1a2e;
+            --text-secondary: #333;
+            --border: #ccc;
+            --btn-primary: #4a69bd;
+            --btn-text: #ffffff;
+            --shadow: rgba(0,0,0,0.1);
+            --delete-hover: #e74c3c;
+            --drag-over: #d5e0f5;
+        }
+
+        /* 深色模式 */
+        body.dark {
+            --bg: #1a1a2e;
+            --column-bg: #16213e;
+            --task-bg: #0f3460;
+            --text: #e8e8e8;
+            --text-secondary: #ccc;
+            --border: #444;
+            --btn-primary: #e94560;
+            --btn-text: #ffffff;
+            --shadow: rgba(0,0,0,0.3);
+            --delete-hover: #ff6b6b;
+            --drag-over: #1a3a5c;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            transition: background 0.3s, color 0.3s;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .board {
+            display: flex;
+            gap: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .column {
+            flex: 1;
+            background: var(--column-bg);
+            border-radius: 10px;
+            padding: 15px;
+            min-height: 300px;
+            transition: background 0.3s;
+        }
+        .column h2 {
+            font-size: 16px;
+            margin-bottom: 10px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+        .task-list {
+            min-height: 50px;
+        }
+        .task {
+            background: var(--task-bg);
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: grab;
+            box-shadow: 0 1px 3px var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        .task:active {
+            cursor: grabbing;
+            opacity: 0.7;
+        }
+        .delete-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .delete-btn:hover {
+            color: var(--delete-hover);
+        }
+        .add-form {
+            display: flex;
+            margin-top: 10px;
+            gap: 5px;
+        }
+        .add-form input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--task-bg);
+            color: var(--text);
+        }
+        .add-form button {
+            padding: 8px 12px;
+            background: var(--btn-primary);
+            color: var(--btn-text);
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .drag-over {
+            background: var(--drag-over);
+            transition: background 0.2s;
+        }
+        .edit-input {
+            flex: 1;
+            padding: 4px 8px;
+            border: 2px solid var(--btn-primary);
+            border-radius: 4px;
+            font-size: inherit;
+            font-family: inherit;
+            outline: none;
+            background: var(--task-bg);
+            color: var(--text);
+        }
+        .toggle-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--btn-primary);
+            color: var(--btn-text);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            box-shadow: 0 2px 8px var(--shadow);
+            transition: background 0.3s;
+            z-index: 100;
+        }
+        .toggle-btn:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <button class="toggle-btn" onclick="toggleTheme()">🌙 深色模式</button>
+    <h1>📋 MyFocus</h1>
+    <div class="board">
+        <!-- 待办列 -->
+        <div class="column" data-status="todo">
+            <h2>📌 待办</h2>
+            <div class="task-list" id="todo-list"></div>
+            <div class="add-form">
+                <input type="text" id="todo-input" placeholder="新任务..." />
+                <button onclick="addTask('todo')">+</button>
+            </div>
+        </div>
+
+        <!-- 进行中列 -->
+        <div class="column" data-status="doing">
+            <h2>⏳ 进行中</h2>
+            <div class="task-list" id="doing-list"></div>
+        </div>
+
+        <!-- 已完成列 -->
+        <div class="column" data-status="done">
+            <h2>✅ 已完成</h2>
+            <div class="task-list" id="done-list"></div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 从后端获取所有任务并渲染到页面上
+        async function loadTasks() {
+            const res = await fetch('/api/tasks');
+            const tasks = await res.json();
+            document.querySelectorAll('.task-list').forEach(list => list.innerHTML = '');
+            tasks.forEach(task => {
+                const el = createTaskElement(task);
+                document.getElementById(`${task.status}-list`).appendChild(el);
+            });
+        }
+
+        // 2. 创建一个任务卡片的 DOM 元素
+        function createTaskElement(task) {
+            const div = document.createElement('div');
+            div.className = 'task';
+            div.draggable = true;
+            div.dataset.id = task.id;
+            div.dataset.status = task.status;
+            div.innerHTML = `<span class="task-text" ondblclick="editTask(this, ${task.id})">${task.content}</span><button class="delete-btn" onclick="deleteTask(${task.id})">✕</button>`;
+            
+            div.addEventListener('dragstart', e => {
+                e.dataTransfer.setData('text/plain', task.id);
+                div.classList.add('dragging');
+            });
+            div.addEventListener('dragend', () => div.classList.remove('dragging'));
+            return div;
+        }
+
+        // 3. 新增任务
+        async function addTask(status) {
+            const input = document.getElementById(`${status}-input`);
+            const content = input.value.trim();
+            if (!content) return;
+            await fetch('/api/tasks', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ content })
+            });
+            input.value = '';
+            loadTasks();
+        }
+
+        // 4. 删除任务
+        async function deleteTask(id) {
+            await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+            loadTasks();
+        }
+
+        // 5. 拖拽放置：更新任务状态
+        document.querySelectorAll('.column').forEach(column => {
+            column.addEventListener('dragover', e => {
+                e.preventDefault();
+                column.classList.add('drag-over');
+            });
+            column.addEventListener('dragleave', () => column.classList.remove('drag-over'));
+            column.addEventListener('drop', async e => {
+                e.preventDefault();
+                column.classList.remove('drag-over');
+                const taskId = e.dataTransfer.getData('text/plain');
+                const newStatus = column.dataset.status;
+                await fetch(`/api/tasks/${taskId}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ status: newStatus })
+                });
+                loadTasks();
+            });
+        });
+
+        // 6. 双击进入编辑模式
+        function editTask(spanElement, taskId) {
+            const oldContent = spanElement.textContent;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = oldContent;
+            input.className = 'edit-input';
+            spanElement.replaceWith(input);
+            input.focus();
+            input.select();
+            
+            input.addEventListener('keydown', async (e) => {
+                if (e.key === 'Enter') {
+                    const newContent = input.value.trim();
+                    if (newContent && newContent !== oldContent) {
+                        await updateTaskContent(taskId, newContent);
+                    }
+                    loadTasks();
+                }
+                if (e.key === 'Escape') {
+                    loadTasks();
+                }
+            });
+            
+            input.addEventListener('blur', () => {
+                loadTasks();
+            });
+        }
+
+        // 7. 调用后端 API 更新任务内容
+        async function updateTaskContent(taskId, newContent) {
+            await fetch(`/api/tasks/${taskId}/content`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ content: newContent })
+            });
+        }
+
+        // 8. 深色模式切换
+        function toggleTheme() {
+            const body = document.body;
+            const btn = document.querySelector('.toggle-btn');
+            body.classList.toggle('dark');
+            if (body.classList.contains('dark')) {
+                btn.textContent = '☀️ 浅色模式';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                btn.textContent = '🌙 深色模式';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // 页面加载时，检查是否之前选过深色模式
+        (function() {
+            if (localStorage.getItem('theme') === 'dark') {
+                document.body.classList.add('dark');
+                document.querySelector('.toggle-btn').textContent = '☀️ 浅色模式';
+            }
+        })();
+
+        // 页面首次加载时，从后端获取任务
+        loadTasks();
+    </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+docker版本
+docker --version
+
+重构镜像
+docker build -t myfocus .
+
+停止运行
+docker ps  # 查看运行中的容器，找到 CONTAINER ID
+docker stop <容器ID前几位>
+
+运行命令
+docker run -p 5000:5000 myfocus
+
+后台运行
+docker run -p 5000:5000 -d myfocus
