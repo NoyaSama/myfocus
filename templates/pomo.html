@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PomoFocus - 番茄钟</title>
+    <style>
+        :root {
+            --bg: #f5f0eb;
+            --card: #ffffff;
+            --text: #2c3e50;
+            --sub: #888;
+            --btn-start: #e74c3c;
+            --btn-pause: #f39c12;
+            --btn-reset: #95a5a6;
+            --ring-bg: #fce4e4;
+            --ring-color: #e74c3c;
+        }
+        body.dark {
+            --bg: #1a1a2e;
+            --card: #16213e;
+            --text: #eee;
+            --sub: #aaa;
+            --ring-bg: #2c1a1a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            transition: background 0.3s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container {
+            background: var(--card);
+            border-radius: 24px;
+            padding: 40px 30px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            width: 340px;
+            transition: background 0.3s;
+        }
+        h1 {
+            font-size: 20px;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+        .status {
+            font-size: 13px;
+            color: var(--sub);
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+
+        /* 计时器圆环 */
+        .timer-ring {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 25px;
+        }
+        .timer-ring svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+        .timer-ring .bg-circle {
+            fill: none;
+            stroke: #eee;
+            stroke-width: 8;
+        }
+        .timer-ring .progress-circle {
+            fill: none;
+            stroke: var(--ring-color);
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear;
+        }
+        .timer-ring .time-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 42px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: 2px;
+        }
+
+        /* 按钮 */
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            color: white;
+            transition: transform 0.15s, opacity 0.2s;
+            letter-spacing: 1px;
+        }
+        .btn:active { transform: scale(0.93); }
+        .btn-start { background: var(--btn-start); }
+        .btn-pause { background: var(--btn-pause); }
+        .btn-reset { background: var(--btn-reset); }
+
+        /* 统计 */
+        .stats {
+            color: var(--sub);
+            font-size: 13px;
+        }
+        .stats span {
+            font-weight: 700;
+            color: var(--text);
+            font-size: 18px;
+        }
+
+        /* 深色模式切换 */
+        .toggle-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--card);
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <button class="toggle-btn" onclick="toggleTheme()">🌙</button>
+
+    <div class="container">
+        <h1>🍅 PomoFocus</h1>
+        <div class="status" id="status">准备开始</div>
+
+        <!-- 圆环计时器 -->
+        <div class="timer-ring">
+            <svg viewBox="0 0 200 200">
+                <circle class="bg-circle" cx="100" cy="100" r="90"/>
+                <circle class="progress-circle" id="progress" cx="100" cy="100" r="90"
+                        stroke-dasharray="565.48" stroke-dashoffset="0"/>
+            </svg>
+            <div class="time-text" id="time-display">25:00</div>
+        </div>
+
+        <!-- 按钮 -->
+        <div class="buttons">
+            <button class="btn btn-start" id="btn-start" onclick="startTimer()">开始</button>
+            <button class="btn btn-pause" id="btn-pause" onclick="pauseTimer()" style="display:none;">暂停</button>
+            <button class="btn btn-reset" onclick="resetTimer()">重置</button>
+        </div>
+
+        <!-- 统计 -->
+        <div class="stats">
+            今日完成：<span id="count">0</span> 个番茄
+        </div>
+    </div>
+
+    <script>
+        // ==================== 常量 ====================
+        const WORK_TIME = 25 * 60;   // 25分钟（秒）
+        const BREAK_TIME = 5 * 60;   // 5分钟
+        const CIRCLE = 565.48;       // 圆周长 (2 * PI * 90)
+
+        // ==================== 变量 ====================
+        let totalSeconds = WORK_TIME;
+        let remainingSeconds = WORK_TIME;
+        let isWork = true;
+        let isRunning = false;
+        let timerInterval = null;
+        let pomodoroCount = parseInt(localStorage.getItem('pomo_today') || '0');
+        const today = new Date().toDateString();
+
+        // 检查是否新的一天
+        if (localStorage.getItem('pomo_date') !== today) {
+            localStorage.setItem('pomo_date', today);
+            pomodoroCount = 0;
+            localStorage.setItem('pomo_today', '0');
+        }
+
+        // ==================== DOM 元素 ====================
+        const timeDisplay = document.getElementById('time-display');
+        const statusEl = document.getElementById('status');
+        const progressCircle = document.getElementById('progress');
+        const btnStart = document.getElementById('btn-start');
+        const btnPause = document.getElementById('btn-pause');
+        const countEl = document.getElementById('count');
+
+        countEl.textContent = pomodoroCount;
+
+        // ==================== 函数 ====================
+        function updateDisplay() {
+            const min = Math.floor(remainingSeconds / 60);
+            const sec = remainingSeconds % 60;
+            timeDisplay.textContent = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+
+            // 更新圆环
+            const progress = remainingSeconds / totalSeconds;
+            progressCircle.style.strokeDashoffset = CIRCLE * (1 - progress);
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            btnStart.style.display = 'none';
+            btnPause.style.display = 'inline-block';
+            statusEl.textContent = isWork ? '专注中...' : '休息中...';
+
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                updateDisplay();
+
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    isRunning = false;
+                    btnStart.style.display = 'inline-block';
+                    btnPause.style.display = 'none';
+
+                    // 通知
+                    if (Notification.permission === 'granted') {
+                        new Notification(isWork ? '🍅 专注完成！' : '☕ 休息结束！', {
+                            body: isWork ? '休息一下吧' : '开始下一个番茄',
+                            icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>'
+                        });
+                    }
+
+                    // 切换模式
+                    if (isWork) {
+                        pomodoroCount++;
+                        localStorage.setItem('pomo_today', pomodoroCount.toString());
+                        countEl.textContent = pomodoroCount;
+                        totalSeconds = BREAK_TIME;
+                        remainingSeconds = BREAK_TIME;
+                        isWork = false;
+                        statusEl.textContent = '休息时间';
+                    } else {
+                        totalSeconds = WORK_TIME;
+                        remainingSeconds = WORK_TIME;
+                        isWork = true;
+                        statusEl.textContent = '准备开始';
+                    }
+                    updateDisplay();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            if (!isRunning) return;
+            clearInterval(timerInterval);
+            isRunning = false;
+            btnStart.style.display = 'inline-block';
+            btnPause.style.display = 'none';
+            statusEl.textContent = '已暂停';
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            btnStart.style.display = 'inline-block';
+            btnPause.style.display = 'none';
+
+            if (isWork) {
+                totalSeconds = WORK_TIME;
+                remainingSeconds = WORK_TIME;
+                statusEl.textContent = '准备开始';
+            } else {
+                totalSeconds = BREAK_TIME;
+                remainingSeconds = BREAK_TIME;
+                statusEl.textContent = '休息时间';
+            }
+            updateDisplay();
+        }
+
+        // ==================== 深色模式 ====================
+        function toggleTheme() {
+            document.body.classList.toggle('dark');
+            const btn = document.querySelector('.toggle-btn');
+            btn.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+            localStorage.setItem('pomo_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+        }
+        if (localStorage.getItem('pomo_theme') === 'dark') {
+            document.body.classList.add('dark');
+            document.querySelector('.toggle-btn').textContent = '☀️';
+        }
+
+        // ==================== 请求通知权限 ====================
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // ==================== 初始化显示 ====================
+        updateDisplay();
+    </script>
+</body>
+</html>

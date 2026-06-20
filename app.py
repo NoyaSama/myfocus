@@ -24,6 +24,10 @@ def service_worker():
     """提供 Service Worker 文件（PWA 离线缓存用）"""
     return send_from_directory('static', 'sw.js')
 
+@app.route('/pomo')
+def pomo():
+    return render_template('pomo.html')
+
 
 # ==================== 数据库初始化 ====================
 def init_db():
